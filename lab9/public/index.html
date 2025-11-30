@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>To-Do List - Lab 9</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; background: #f4f4f4; }
+    h1 { color: #333; }
+    #todo-form { margin-bottom: 20px; }
+    input, button { padding: 8px; margin: 5px; }
+    ul { list-style: none; padding: 0; }
+    li { 
+      background: #fff; 
+      margin: 5px 0; 
+      padding: 10px; 
+      border-radius: 5px; 
+      display: flex; 
+      justify-content: space-between; 
+      align-items: center; 
+    }
+    .actions button { margin-left: 5px; }
+    .error { color: red; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <h1>To-Do List (Lab 9: Validation & Error Handling)</h1>
+
+  <form id="todo-form">
+    <input type="text" id="taskInput" placeholder="Enter a new task" required>
+    <button type="submit">Add</button>
+  </form>
+
+  <div class="error" id="error-msg"></div>
+  <ul id="todo-list"></ul>
+
+  <script>
+    const apiUrl = "/api/todos";
+    const todoList = document.getElementById("todo-list");
+    const form = document.getElementById("todo-form");
+    const input = document.getElementById("taskInput");
+    const errorMsg = document.getElementById("error-msg");
+
+    // Load existing todos
+    async function loadTodos() {
+      const res = await fetch(apiUrl);
+      const todos = await res.json();
+      todoList.innerHTML = "";
+      todos.forEach(todo => {
+        const li = document.createElement("li");
+        li.innerHTML = `
+          <span>${todo.task} ${todo.completed ? "(✔️)" : ""}</span>
+          <div class="actions">
+            <button onclick="markDone(${todo.id})">Toggle</button>
+            <button onclick="deleteTodo(${todo.id})">Delete</button>
+          </div>`;
+        todoList.appendChild(li);
+      });
+    }
+
+    // Add new todo
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      errorMsg.textContent = "";
+      const task = input.value.trim();
+      if (!task) return (errorMsg.textContent = "Task cannot be empty!");
+
+      const res = await fetch(apiUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ task })
+      });
+
+      if (res.status === 400) {
+        const data = await res.json();
+        errorMsg.textContent = data.error;
+      } else {
+        input.value = "";
+        loadTodos();
+      }
+    });
+
+    // Toggle completion
+    async function markDone(id) {
+      const todo = await (await fetch(`${apiUrl}/${id}`)).json();
+      await fetch(`${apiUrl}/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ task: todo.task, completed: !todo.completed })
+      });
+      loadTodos();
+    }
+
+    // Delete todo
+    async function deleteTodo(id) {
+      await fetch(`${apiUrl}/${id}`, { method: "DELETE" });
+      loadTodos();
+    }
+
+    loadTodos();
+  </script>
+</body>
+</html>
